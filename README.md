@@ -57,3 +57,15 @@ sequenceDiagram
 ```
 
 Run `mvn test` from this directory. Tests use a local test MCP server and do not require an OpenAI key or a running catalog service; they require permission to bind to local ports.
+
+## Explicit agent loop
+
+`POST /agent/chat` runs a separate, in-memory agent loop using the same OpenAI model and product catalog MCP connection. It discovers MCP tool definitions on each iteration, asks the model for a structured decision, and explicitly executes only `getProvinceProducts`. The existing `/bestbuy/chat` endpoint is unchanged.
+
+```sh
+curl -X POST http://localhost:8082/agent/chat \
+  -H 'Content-Type: application/json' \
+  -d '{"goal":"Find the cheapest internet plan in Ontario with at least 500 Mbps."}'
+```
+
+The response contains `answer`, `status`, `iterationCount`, and `trace`. Status is `COMPLETE`, `CLARIFY`, `FAILED`, or `ITERATION_LIMIT`; a blank or missing goal returns HTTP 400. Each request has independent state, and a clarification requires a new request with the missing information. Configure `agent.max-iterations` in `application.yaml` (default 10). Tool discovery and execution require the catalog MCP server; a model, discovery, or tool failure returns a failed agent response. The trace contains tool results and should be treated as potentially sensitive. A model-generated answer can vary and should be checked against the returned tool result.

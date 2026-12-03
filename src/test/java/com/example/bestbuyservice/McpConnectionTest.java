@@ -1,6 +1,8 @@
 package com.example.bestbuyservice;
 
 import java.util.Arrays;
+import com.example.bestbuyservice.agent.AgentToolExecutor;
+import java.util.Map;
 import org.junit.jupiter.api.Test;
 import org.springframework.ai.tool.ToolCallbackProvider;
 import org.springframework.ai.tool.annotation.Tool;
@@ -30,6 +32,11 @@ class McpConnectionTest {
                 var tool = Arrays.stream(tools).filter(t -> t.getToolDefinition().name().endsWith("getProvinceProducts"))
                         .findFirst().orElseThrow();
                 assertThat(tool.call("{\"province\":\"Ontario\"}")).contains("Ontario sample plans");
+                var agentTools = client.getBean(AgentToolExecutor.class);
+                var definitions = agentTools.listTools();
+                assertThat(definitions).anyMatch(t -> t.name().equals("getProvinceProducts") && t.allowed());
+                assertThat(agentTools.execute("getProvinceProducts", Map.of("province", "Ontario"), definitions))
+                        .contains("Ontario sample plans");
             }
         }
     }
